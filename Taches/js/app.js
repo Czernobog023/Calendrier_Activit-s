@@ -1,4 +1,4 @@
-// Application Collaborative Maya & Rayanha - Version Connectée au Serveur
+// Application Collaborative Maya & Rayanha - Version avec Souvenirs
 class TaskManager {
     constructor() {
         this.currentUser = localStorage.getItem('taskAppUser') || 'Maya';
@@ -8,7 +8,7 @@ class TaskManager {
     }
 
     async _init() {
-        console.log("🚀 Application initialisée en mode connecté");
+        console.log("🚀 Application initialisée avec gestion des souvenirs");
         this._setupEventListeners();
         await this.syncWithServer(); // Premier chargement des données
         this.startPolling();
@@ -85,6 +85,7 @@ class TaskManager {
         card.className = 'task-card';
         const isProposer = task.proposer === this.currentUser;
         let actionsHtml = '';
+        let souvenirsHtml = ''; // NOUVEAU : section pour les souvenirs
 
         switch (task.status) {
             case 'pending':
@@ -100,14 +101,27 @@ class TaskManager {
                 actionsHtml = `<button class="btn btn-primary" data-action="complete" data-id="${task.id}"><i class="fas fa-check-double"></i> Terminer</button>`;
                 break;
             case 'completed':
-                actionsHtml = `<button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
+                // NOUVEAU : Ajout du bouton "Ajouter souvenirs"
+                actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenirs</button>
+                               <button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
+                
+                // NOUVEAU : Affichage de la galerie de souvenirs
+                if (task.souvenirs && task.souvenirs.length > 0) {
+                    souvenirsHtml = `
+                        <div class="task-souvenirs">
+                            <h4>Souvenirs</h4>
+                            <div class="souvenirs-gallery">
+                                ${task.souvenirs.map(url => `<img src="${url}" alt="Souvenir de la tâche" class="souvenir-img">`).join('')}
+                            </div>
+                        </div>`;
+                }
                 break;
         }
 
         const descriptionHtml = task.description ? `<p class="task-description">${task.description}</p>` : '';
         const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée`);
 
-        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>`;
+        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>${souvenirsHtml}`;
         
         card.querySelector('.task-actions').addEventListener('click', (e) => {
             const button = e.target.closest('button');
@@ -121,6 +135,16 @@ class TaskManager {
     }
 
     async _handleTaskAction(action, payload = {}) {
+        // NOUVEAU : Gérer l'ajout de souvenir
+        if (action === 'addSouvenir') {
+            const imageUrl = prompt("Veuillez coller l'URL (le lien) de votre image souvenir :");
+            if (imageUrl) {
+                payload.imageUrl = imageUrl;
+            } else {
+                return; // L'utilisateur a annulé
+            }
+        }
+        
         this.stopPolling();
         try {
             const response = await fetch('/api/tasks', {
@@ -152,7 +176,7 @@ class TaskManager {
     
     startPolling() {
         this.stopPolling();
-        this.pollingInterval = setInterval(() => this.syncWithServer(), 5000); // Rafraîchit toutes les 5 secondes
+        this.pollingInterval = setInterval(() => this.syncWithServer(), 5000);
     }
 
     stopPolling() {
