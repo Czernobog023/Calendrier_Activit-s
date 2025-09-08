@@ -79,12 +79,12 @@ class TaskManager {
         emptyState.style.display = tasks.length > 0 ? 'none' : 'block';
         tasks.forEach(task => container.appendChild(this._createTaskCard(task)));
     }
-
     _createTaskCard(task) {
         const card = document.createElement('div');
         card.className = 'task-card';
         const isProposer = task.proposer === this.currentUser;
         let actionsHtml = '';
+        let souvenirsHtml = ''; // Ajout d'une variable pour la galerie de souvenirs
 
         switch (task.status) {
             case 'pending':
@@ -100,14 +100,28 @@ class TaskManager {
                 actionsHtml = `<button class="btn btn-primary" data-action="complete" data-id="${task.id}"><i class="fas fa-check-double"></i> Terminer</button>`;
                 break;
             case 'completed':
-                actionsHtml = `<button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
+                // CORRIGÉ : Le bouton "Ajouter souvenirs" est maintenant inclus
+                actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenirs</button>
+                               <button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
+                
+                // Affichage de la galerie de souvenirs si elle existe
+                if (task.souvenirs && task.souvenirs.length > 0) {
+                    souvenirsHtml = `
+                        <div class="task-souvenirs">
+                            <h4>Souvenirs</h4>
+                            <div class="souvenirs-gallery">
+                                ${task.souvenirs.map(url => `<img src="${url}" alt="Souvenir de la tâche" class="souvenir-img">`).join('')}
+                            </div>
+                        </div>`;
+                }
                 break;
         }
 
         const descriptionHtml = task.description ? `<p class="task-description">${task.description}</p>` : '';
         const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée`);
 
-        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>`;
+        // CORRIGÉ : La galerie de souvenirs est maintenant ajoutée à la carte
+        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>${souvenirsHtml}`;
         
         card.querySelector('.task-actions').addEventListener('click', (e) => {
             const button = e.target.closest('button');
@@ -119,6 +133,7 @@ class TaskManager {
         });
         return card;
     }
+  
 
     // REMPLACEZ LA FONCTION _handleTaskAction DANS js/app.js PAR CELLE-CI
 
@@ -215,5 +230,6 @@ async _performServerAction(action, payload = {}) {
     _openModal() { this.elements.modal.classList.add('show'); this.elements.taskTitleInput.focus(); }
     _closeModal() { this.elements.modal.classList.remove('show'); this.elements.taskForm.reset(); }
 }
+
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
