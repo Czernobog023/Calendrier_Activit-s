@@ -135,83 +135,40 @@ class TaskManager {
     }
   
 
-    // REMPLACEZ LA FONCTION _handleTaskAction DANS js/app.js PAR CELLE-CI
+    
 
-async _handleTaskAction(action, payload = {}) {
-    // Logique spéciale pour l'envoi de fichier
-    if (action === 'addSouvenir') {
-        // 1. On crée un sélecteur de fichier invisible
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = 'image/*';
-        
-        // 2. On écoute le changement (quand l'utilisateur choisit un fichier)
-        fileInput.onchange = async (event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            // 3. On envoie le fichier à notre nouvelle API /api/upload
-            try {
-                const responseUpload = await fetch(`/api/upload?filename=${file.name}`, {
-                    method: 'POST',
-                    body: file,
-                });
-                const newBlob = await responseUpload.json();
-
-                // 4. Une fois l'image stockée, on envoie son URL à notre API de tâches
-                // pour l'associer à la bonne tâche
-                await this._performServerAction('addSouvenir', { 
-                    taskId: payload.taskId, 
-                    imageUrl: newBlob.url 
-                });
-
-            } catch (error) {
-                console.error("Erreur lors de l'envoi du souvenir :", error);
-            }
-        };
-
-        // 5. On déclenche le clic sur le sélecteur de fichier
-        fileInput.click();
-        return; // On arrête la fonction ici, le reste est géré dans onchange
-    }
-
-    // Le reste de la logique pour les autres actions reste le même
-    await this._performServerAction(action, payload);
-}
+_handleTaskAction 
 
 // Assurez-vous d'avoir aussi une fonction _performServerAction
 // Si elle n'existe pas, voici une version simple
     // REMPLACEZ LA FONCTION _performServerAction DANS js/app.js PAR CELLE-CI
 
-async _performServerAction(action, payload = {}) {
-    this.stopPolling();
-    try {
-        const response = await fetch('/api/tasks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action, user: this.currentUser, ...payload })
-        });
-        if (!response.ok) throw new Error('Erreur du serveur');
-        
-        const updatedTasks = await response.json();
+ async _performServerAction(action, payload = {}) {
+        this.stopPolling();
+        try {
+            const response = await fetch('/api/tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, user: this.currentUser, ...payload })
+            });
+            if (!response.ok) throw new Error('Erreur du serveur de tâches');
+            
+            const updatedTasks = await response.json();
 
-        // --- L'ESPION EST ICI ---
-        console.log("Réponse du serveur reçue après l'action :", updatedTasks);
-        if (action === 'addSouvenir') {
-            const updatedTask = updatedTasks.find(t => t.id === payload.taskId);
-            console.log("Détails de la tâche qui devait recevoir le souvenir :", updatedTask);
+            console.log("ÉTAPE 4 : Réponse FINALE du serveur reçue (liste de tâches) :", updatedTasks);
+            if (action === 'addSouvenir') {
+                const updatedTask = updatedTasks.find(t => t.id === payload.taskId);
+                console.log("Détails de la tâche mise à jour :", updatedTask);
+            }
+
+            this.data.tasks = updatedTasks;
+            this._render();
+        } catch (error) {
+            console.error("Erreur d'action serveur :", error);
+        } finally {
+            this.startPolling();
         }
-        // --- FIN DE L'ESPION ---
-
-        this.data.tasks = updatedTasks;
-        this._render();
-
-    } catch (error) {
-        console.error("Erreur d'action :", error);
-    } finally {
-        this.startPolling();
     }
-}
     
     async syncWithServer() {
         try {
@@ -246,4 +203,5 @@ async _performServerAction(action, payload = {}) {
 
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
+
 
