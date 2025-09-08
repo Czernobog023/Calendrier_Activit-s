@@ -1,32 +1,26 @@
-// C'est notre "base de données" en mémoire sur le serveur.
-// Elle sera partagée par tous les utilisateurs de votre application.
+// Serveur avec gestion des souvenirs
 let data = {
     tasks: []
 };
 
-// C'est la fonction principale de notre serveur.
-// Elle reçoit les requêtes de l'application et y répond.
 export default function handler(request, response) {
-    // Si la requête est un GET, on renvoie simplement toutes les données
     if (request.method === 'GET') {
         return response.status(200).json(data.tasks);
     }
 
-    // Si la requête est un POST, cela signifie qu'une action est effectuée
     if (request.method === 'POST') {
-        const { action, user, taskId, title, description } = request.body;
+        const { action, user, taskId, title, description, imageUrl } = request.body; // NOUVEAU : imageUrl
 
         try {
             switch (action) {
                 case 'propose':
                     const newTask = {
                         id: `task_${Date.now()}`,
-                        title,
-                        description,
+                        title, description,
                         proposer: user,
                         validator: null,
                         status: 'pending',
-                        proposedAt: new Date().toISOString()
+                        souvenirs: [] // NOUVEAU : Initialiser la liste des souvenirs
                     };
                     data.tasks.push(newTask);
                     break;
@@ -36,7 +30,6 @@ export default function handler(request, response) {
                     if (taskToValidate && taskToValidate.proposer !== user) {
                         taskToValidate.status = 'active';
                         taskToValidate.validator = user;
-                        taskToValidate.approvedAt = new Date().toISOString();
                     }
                     break;
 
@@ -47,6 +40,14 @@ export default function handler(request, response) {
                     }
                     break;
                 
+                // NOUVELLE ACTION
+                case 'addSouvenir':
+                    const taskForSouvenir = data.tasks.find(t => t.id === taskId);
+                    if (taskForSouvenir && imageUrl) {
+                        taskForSouvenir.souvenirs.push(imageUrl);
+                    }
+                    break;
+
                 case 'delete':
                 case 'reject':
                     data.tasks = data.tasks.filter(t => t.id !== taskId);
@@ -56,7 +57,6 @@ export default function handler(request, response) {
                     throw new Error('Action non reconnue');
             }
 
-            // Si tout s'est bien passé, on renvoie la nouvelle liste de tâches complète et à jour.
             return response.status(200).json(data.tasks);
 
         } catch (error) {
@@ -64,6 +64,5 @@ export default function handler(request, response) {
         }
     }
     
-    // Si la méthode n'est ni GET ni POST
     return response.status(405).end();
 }
