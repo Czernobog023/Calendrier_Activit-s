@@ -36,13 +36,38 @@ class TaskManager {
         };
     }
 
-    _setupEventListeners() {
-        this.elements.currentUserSelect.value = this.currentUser;
-        this.elements.currentUserSelect.addEventListener('change', () => {
-            this.currentUser = this.elements.currentUserSelect.value;
-            localStorage.setItem('taskAppUser', this.currentUser);
-            this._render();
-        });
+   _setupEventListeners() {
+    this.elements.currentUserSelect.value = this.currentUser;
+    this.elements.currentUserSelect.addEventListener('change', () => {
+        this.currentUser = this.elements.currentUserSelect.value;
+        localStorage.setItem('taskAppUser', this.currentUser);
+        this._render();
+    });
+
+    this.elements.tabs.forEach(tab => tab.addEventListener('click', () => this._switchTab(tab.dataset.tab)));
+    this.elements.addTaskBtn.addEventListener('click', () => this._openModal());
+    this.elements.closeModalBtn.addEventListener('click', () => this._closeModal());
+    this.elements.modal.addEventListener('click', (e) => { if (e.target === this.elements.modal) this._closeModal(); });
+
+    // C'est ici que nous ajoutons les espions
+    this.elements.taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        console.log("--- Formulaire soumis ! ---"); // ESPION 1
+
+        const title = this.elements.taskTitleInput.value.trim();
+        const description = this.elements.taskDescInput.value.trim();
+        
+        console.log("Titre lu depuis le champ :", `"${title}"`); // ESPION 2
+
+        if (title) {
+            console.log("Le titre n'est pas vide. Appel de _handleTaskAction..."); // ESPION 3
+            this._handleTaskAction('propose', { title, description });
+            this._closeModal();
+        } else {
+            console.log("Le titre est vide. L'action est ignorée."); // ESPION 4
+        }
+    });
+}
 
         this.elements.tabs.forEach(tab => tab.addEventListener('click', () => this._switchTab(tab.dataset.tab)));
         this.elements.addTaskBtn.addEventListener('click', () => this._openModal());
@@ -203,5 +228,6 @@ _handleTaskAction
 
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
+
 
 
