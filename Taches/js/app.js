@@ -1,4 +1,4 @@
-// Application Collaborative Maya & Rayanha - Version Connectée au Serveur
+// Application Collaborative Maya & Rayanha - Version Finale Stable
 class TaskManager {
     constructor() {
         this.currentUser = localStorage.getItem('taskAppUser') || 'Maya';
@@ -8,38 +8,77 @@ class TaskManager {
     }
 
     async _init() {
-        console.log("🚀 Application initialisée en mode connecté");
+        console.log("🚀 Application initialisée");
         this._setupEventListeners();
         await this.syncWithServer();
         this.startPolling();
     }
 
-    _getElements() { return { currentUserSelect: document.getElementById('currentUser'), tabs: document.querySelectorAll('.tab-link'), tabContents: document.querySelectorAll('.tab-content'), pendingTasksContainer: document.getElementById('pendingTasksContainer'), activeTasksContainer: document.getElementById('activeTasksContainer'), completedTasksContainer: document.getElementById('completedTasksContainer'), pendingEmpty: document.getElementById('pendingEmpty'), activeEmpty: document.getElementById('activeEmpty'), completedEmpty: document.getElementById('completedEmpty'), pendingBadge: document.getElementById('pendingBadge'), activeBadge: document.getElementById('activeBadge'), addTaskBtn: document.getElementById('addTaskBtn'), modal: document.getElementById('taskModal'), closeModalBtn: document.getElementById('closeModalBtn'), taskForm: document.getElementById('taskForm'), taskTitleInput: document.getElementById('taskTitleInput'), taskDescInput: document.getElementById('taskDescInput') }; }
+    _getElements() {
+        return {
+            currentUserSelect: document.getElementById('currentUser'),
+            tabs: document.querySelectorAll('.tab-link'),
+            tabContents: document.querySelectorAll('.tab-content'),
+            pendingTasksContainer: document.getElementById('pendingTasksContainer'),
+            activeTasksContainer: document.getElementById('activeTasksContainer'),
+            completedTasksContainer: document.getElementById('completedTasksContainer'),
+            pendingEmpty: document.getElementById('pendingEmpty'),
+            activeEmpty: document.getElementById('activeEmpty'),
+            completedEmpty: document.getElementById('completedEmpty'),
+            pendingBadge: document.getElementById('pendingBadge'),
+            activeBadge: document.getElementById('activeBadge'),
+            addTaskBtn: document.getElementById('addTaskBtn'),
+            modal: document.getElementById('taskModal'),
+            closeModalBtn: document.getElementById('closeModalBtn'),
+            taskForm: document.getElementById('taskForm'),
+            taskTitleInput: document.getElementById('taskTitleInput'),
+            taskDescInput: document.getElementById('taskDescInput')
+        };
+    }
 
     _setupEventListeners() {
         this.elements.currentUserSelect.value = this.currentUser;
-        this.elements.currentUserSelect.addEventListener('change', () => { this.currentUser = this.elements.currentUserSelect.value; localStorage.setItem('taskAppUser', this.currentUser); this._render(); });
+        this.elements.currentUserSelect.addEventListener('change', () => {
+            this.currentUser = this.elements.currentUserSelect.value;
+            localStorage.setItem('taskAppUser', this.currentUser);
+            this._render();
+        });
+
         this.elements.tabs.forEach(tab => tab.addEventListener('click', () => this._switchTab(tab.dataset.tab)));
         this.elements.addTaskBtn.addEventListener('click', () => this._openModal());
         this.elements.closeModalBtn.addEventListener('click', () => this._closeModal());
         this.elements.modal.addEventListener('click', (e) => { if (e.target === this.elements.modal) this._closeModal(); });
-        this.elements.taskForm.addEventListener('submit', (e) => { e.preventDefault(); const title = this.elements.taskTitleInput.value.trim(); const description = this.elements.taskDescInput.value.trim(); if (title) { this._handleTaskAction('propose', { title, description }); this._closeModal(); } });
+        this.elements.taskForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = this.elements.taskTitleInput.value.trim();
+            const description = this.elements.taskDescInput.value.trim();
+            if (title) {
+                this._handleTaskAction('propose', { title, description });
+                this._closeModal();
+            }
+        });
     }
 
     _render() {
         const pendingTasks = this.data.tasks.filter(t => t.status === 'pending');
         const activeTasks = this.data.tasks.filter(t => t.status === 'active');
         const completedTasks = this.data.tasks.filter(t => t.status === 'completed');
+
         this.elements.pendingBadge.textContent = pendingTasks.length;
         this.elements.activeBadge.textContent = activeTasks.length;
         this.elements.pendingBadge.style.display = pendingTasks.length > 0 ? 'inline-block' : 'none';
         this.elements.activeBadge.style.display = activeTasks.length > 0 ? 'inline-block' : 'none';
+
         this._renderTaskList(this.elements.pendingTasksContainer, pendingTasks, this.elements.pendingEmpty);
         this._renderTaskList(this.elements.activeTasksContainer, activeTasks, this.elements.activeEmpty);
         this._renderTaskList(this.elements.completedTasksContainer, completedTasks, this.elements.completedEmpty);
     }
 
-    _renderTaskList(container, tasks, emptyState) { container.innerHTML = ''; emptyState.style.display = tasks.length > 0 ? 'none' : 'block'; tasks.forEach(task => container.appendChild(this._createTaskCard(task))); }
+    _renderTaskList(container, tasks, emptyState) {
+        container.innerHTML = '';
+        emptyState.style.display = tasks.length > 0 ? 'none' : 'block';
+        tasks.forEach(task => container.appendChild(this._createTaskCard(task)));
+    }
 
     _createTaskCard(task) {
         const card = document.createElement('div');
@@ -52,52 +91,32 @@ class TaskManager {
             case 'completed': actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenir</button><button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`; if (task.souvenirs && task.souvenirs.length > 0) { souvenirsHtml = `<div class="task-souvenirs"><h4>Souvenirs</h4><div class="souvenirs-gallery">${task.souvenirs.map(url => `<img src="${url}" alt="Souvenir" class="souvenir-img">`).join('')}</div></div>`; } break;
         }
         const descriptionHtml = task.description ? `<p class="task-description">${task.description}</p>` : '';
-        const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée`);
+        const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée par ${task.completedBy || '...'}`);
         card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>${souvenirsHtml}`;
         card.querySelector('.task-actions').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) { const action = button.dataset.action; const id = button.dataset.id; if (action && id) this._handleTaskAction(action, { taskId: id }); } });
         return card;
     }
 
-    // REMPLACEZ CETTE FONCTION DANS js/app.js
-
-async _handleTaskAction(action, payload = {}) {
-    if (action === 'addSouvenir') {
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = 'image/*';
-        
-        fileInput.onchange = async (event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            try {
-                // CORRECTION : On n'envoie plus le body dans un objet JSON pour les fichiers.
-                // On envoie directement le fichier.
-                const responseUpload = await fetch(`/api/upload?filename=${file.name}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': file.type }, // On ajoute le type de fichier
-                    body: file, // On envoie le fichier directement
-                });
-
-                if (!responseUpload.ok) throw new Error("L'envoi de l'image a échoué.");
-                
-                const newBlob = await responseUpload.json();
-
-                // Le reste de la logique pour associer l'URL à la tâche
-                await this._performServerAction('addSouvenir', { 
-                    taskId: payload.taskId, 
-                    imageUrl: newBlob.url 
-                });
-
-            } catch (error) {
-                console.error("Erreur lors de l'envoi du souvenir :", error);
-            }
-        };
-        fileInput.click();
-        return;
+    async _handleTaskAction(action, payload = {}) {
+        if (action === 'addSouvenir') {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.onchange = async (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                try {
+                    const responseUpload = await fetch(`/api/upload?filename=${file.name}`, { method: 'POST', body: file, headers: { 'Content-Type': file.type } });
+                    if (!responseUpload.ok) throw new Error("L'envoi de l'image a échoué.");
+                    const newBlob = await responseUpload.json();
+                    await this._performServerAction('addSouvenir', { taskId: payload.taskId, imageUrl: newBlob.url });
+                } catch (error) { console.error("Erreur d'envoi du souvenir:", error); }
+            };
+            fileInput.click();
+            return;
+        }
+        await this._performServerAction(action, payload);
     }
-    await this._performServerAction(action, payload);
-}
 
     async _performServerAction(action, payload = {}) {
         this.stopPolling();
@@ -126,4 +145,3 @@ async _handleTaskAction(action, payload = {}) {
 }
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
-
