@@ -58,26 +58,46 @@ class TaskManager {
         return card;
     }
 
-    async _handleTaskAction(action, payload = {}) {
-        if (action === 'addSouvenir') {
-            const fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = 'image/*';
-            fileInput.onchange = async (event) => {
-                const file = event.target.files[0];
-                if (!file) return;
-                try {
-                    const responseUpload = await fetch(`/api/upload?filename=${file.name}`, { method: 'POST', body: file });
-                    if (!responseUpload.ok) throw new Error("L'envoi de l'image a échoué.");
-                    const newBlob = await responseUpload.json();
-                    await this._performServerAction('addSouvenir', { taskId: payload.taskId, imageUrl: newBlob.url });
-                } catch (error) { console.error("Erreur d'envoi du souvenir:", error); }
-            };
-            fileInput.click();
-            return;
-        }
-        await this._performServerAction(action, payload);
+    // REMPLACEZ CETTE FONCTION DANS js/app.js
+
+async _handleTaskAction(action, payload = {}) {
+    if (action === 'addSouvenir') {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        
+        fileInput.onchange = async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                // CORRECTION : On n'envoie plus le body dans un objet JSON pour les fichiers.
+                // On envoie directement le fichier.
+                const responseUpload = await fetch(`/api/upload?filename=${file.name}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': file.type }, // On ajoute le type de fichier
+                    body: file, // On envoie le fichier directement
+                });
+
+                if (!responseUpload.ok) throw new Error("L'envoi de l'image a échoué.");
+                
+                const newBlob = await responseUpload.json();
+
+                // Le reste de la logique pour associer l'URL à la tâche
+                await this._performServerAction('addSouvenir', { 
+                    taskId: payload.taskId, 
+                    imageUrl: newBlob.url 
+                });
+
+            } catch (error) {
+                console.error("Erreur lors de l'envoi du souvenir :", error);
+            }
+        };
+        fileInput.click();
+        return;
     }
+    await this._performServerAction(action, payload);
+}
 
     async _performServerAction(action, payload = {}) {
         this.stopPolling();
@@ -106,3 +126,4 @@ class TaskManager {
 }
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
+
