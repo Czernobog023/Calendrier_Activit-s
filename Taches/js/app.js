@@ -1,4 +1,4 @@
-// Application Collaborative Maya & Rayanha - Version avec Souvenirs
+// Application Collaborative Maya & Rayanha - Version Connectée au Serveur
 class TaskManager {
     constructor() {
         this.currentUser = localStorage.getItem('taskAppUser') || 'Maya';
@@ -8,7 +8,7 @@ class TaskManager {
     }
 
     async _init() {
-        console.log("🚀 Application initialisée avec gestion des souvenirs");
+        console.log("🚀 Application initialisée en mode connecté");
         this._setupEventListeners();
         await this.syncWithServer(); // Premier chargement des données
         this.startPolling();
@@ -85,7 +85,6 @@ class TaskManager {
         card.className = 'task-card';
         const isProposer = task.proposer === this.currentUser;
         let actionsHtml = '';
-        let souvenirsHtml = ''; // NOUVEAU : section pour les souvenirs
 
         switch (task.status) {
             case 'pending':
@@ -101,27 +100,14 @@ class TaskManager {
                 actionsHtml = `<button class="btn btn-primary" data-action="complete" data-id="${task.id}"><i class="fas fa-check-double"></i> Terminer</button>`;
                 break;
             case 'completed':
-                // NOUVEAU : Ajout du bouton "Ajouter souvenirs"
-                actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenirs</button>
-                               <button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
-                
-                // NOUVEAU : Affichage de la galerie de souvenirs
-                if (task.souvenirs && task.souvenirs.length > 0) {
-                    souvenirsHtml = `
-                        <div class="task-souvenirs">
-                            <h4>Souvenirs</h4>
-                            <div class="souvenirs-gallery">
-                                ${task.souvenirs.map(url => `<img src="${url}" alt="Souvenir de la tâche" class="souvenir-img">`).join('')}
-                            </div>
-                        </div>`;
-                }
+                actionsHtml = `<button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`;
                 break;
         }
 
         const descriptionHtml = task.description ? `<p class="task-description">${task.description}</p>` : '';
         const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée`);
 
-        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>${souvenirsHtml}`;
+        card.innerHTML = `<div class="task-header">${task.title}</div>${descriptionHtml}<div class="task-meta">${metaInfo}</div><div class="task-actions">${actionsHtml}</div>`;
         
         card.querySelector('.task-actions').addEventListener('click', (e) => {
             const button = e.target.closest('button');
@@ -134,34 +120,70 @@ class TaskManager {
         return card;
     }
 
-    async _handleTaskAction(action, payload = {}) {
-        // NOUVEAU : Gérer l'ajout de souvenir
-        if (action === 'addSouvenir') {
-            const imageUrl = prompt("Veuillez coller l'URL (le lien) de votre image souvenir :");
-            if (imageUrl) {
-                payload.imageUrl = imageUrl;
-            } else {
-                return; // L'utilisateur a annulé
-            }
-        }
+    // REMPLACEZ LA FONCTION _handleTaskAction DANS js/app.js PAR CELLE-CI
+
+async _handleTaskAction(action, payload = {}) {
+    // Logique spéciale pour l'envoi de fichier
+    if (action === 'addSouvenir') {
+        // 1. On crée un sélecteur de fichier invisible
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
         
-        this.stopPolling();
-        try {
-            const response = await fetch('/api/tasks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action, user: this.currentUser, ...payload })
-            });
-            if (!response.ok) throw new Error('Erreur du serveur');
-            
-            this.data.tasks = await response.json();
-            this._render();
-        } catch (error) {
-            console.error("Erreur d'action :", error);
-        } finally {
-            this.startPolling();
-        }
+        // 2. On écoute le changement (quand l'utilisateur choisit un fichier)
+        fileInput.onchange = async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 3. On envoie le fichier à notre nouvelle API /api/upload
+            try {
+                const responseUpload = await fetch(`/api/upload?filename=${file.name}`, {
+                    method: 'POST',
+                    body: file,
+                });
+                const newBlob = await responseUpload.json();
+
+                // 4. Une fois l'image stockée, on envoie son URL à notre API de tâches
+                // pour l'associer à la bonne tâche
+                await this._performServerAction('addSouvenir', { 
+                    taskId: payload.taskId, 
+                    imageUrl: newBlob.url 
+                });
+
+            } catch (error) {
+                console.error("Erreur lors de l'envoi du souvenir :", error);
+            }
+        };
+
+        // 5. On déclenche le clic sur le sélecteur de fichier
+        fileInput.click();
+        return; // On arrête la fonction ici, le reste est géré dans onchange
     }
+
+    // Le reste de la logique pour les autres actions reste le même
+    await this._performServerAction(action, payload);
+}
+
+// Assurez-vous d'avoir aussi une fonction _performServerAction
+// Si elle n'existe pas, voici une version simple
+async _performServerAction(action, payload = {}) {
+    this.stopPolling();
+    try {
+        const response = await fetch('/api/tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, user: this.currentUser, ...payload })
+        });
+        if (!response.ok) throw new Error('Erreur du serveur');
+        
+        this.data.tasks = await response.json();
+        this._render();
+    } catch (error) {
+        console.error("Erreur d'action :", error);
+    } finally {
+        this.startPolling();
+    }
+}
     
     async syncWithServer() {
         try {
@@ -176,7 +198,7 @@ class TaskManager {
     
     startPolling() {
         this.stopPolling();
-        this.pollingInterval = setInterval(() => this.syncWithServer(), 5000);
+        this.pollingInterval = setInterval(() => this.syncWithServer(), 5000); // Rafraîchit toutes les 5 secondes
     }
 
     stopPolling() {
