@@ -181,6 +181,8 @@ async _handleTaskAction(action, payload = {}) {
 
 // Assurez-vous d'avoir aussi une fonction _performServerAction
 // Si elle n'existe pas, voici une version simple
+    // REMPLACEZ LA FONCTION _performServerAction DANS js/app.js PAR CELLE-CI
+
 async _performServerAction(action, payload = {}) {
     this.stopPolling();
     try {
@@ -191,8 +193,19 @@ async _performServerAction(action, payload = {}) {
         });
         if (!response.ok) throw new Error('Erreur du serveur');
         
-        this.data.tasks = await response.json();
+        const updatedTasks = await response.json();
+
+        // --- L'ESPION EST ICI ---
+        console.log("Réponse du serveur reçue après l'action :", updatedTasks);
+        if (action === 'addSouvenir') {
+            const updatedTask = updatedTasks.find(t => t.id === payload.taskId);
+            console.log("Détails de la tâche qui devait recevoir le souvenir :", updatedTask);
+        }
+        // --- FIN DE L'ESPION ---
+
+        this.data.tasks = updatedTasks;
         this._render();
+
     } catch (error) {
         console.error("Erreur d'action :", error);
     } finally {
@@ -233,3 +246,4 @@ async _performServerAction(action, payload = {}) {
 
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
+
