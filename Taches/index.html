@@ -4,31 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Maya & Rayanha - Tâches Partagées</title>
-    <meta name="description" content="Application collaborative pour Maya et Rayanha">
-    
     <link rel="stylesheet" href="css/styles.css">
-    
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#4a5568">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body>
-
     <div class="app-container">
         <header class="app-header">
             <h1><i class="fas fa-hive"></i> Tâches Partagées</h1>
             <div class="user-selector">
-                <label for="currentUser" class="sr-only">Utilisateur actuel</label>
                 <select id="currentUser">
                     <option value="Maya">🐝 Maya</option>
                     <option value="Rayanha">🌟 Rayanha</option>
                 </select>
             </div>
         </header>
-
         <nav class="app-tabs">
             <button class="tab-link active" data-tab="pending">
                 <i class="fas fa-clock"></i> En attente <span id="pendingBadge" class="badge">0</span>
@@ -40,46 +31,27 @@
                 <i class="fas fa-check-double"></i> Terminées
             </button>
         </nav>
-
         <main class="main-content">
             <section id="pending-content" class="tab-content active">
-                <div id="pendingTasksContainer" class="tasks-list">
-                    </div>
-                <div id="pendingEmpty" class="empty-state">
-                    <i class="fas fa-hourglass-half"></i>
-                    <p>Aucune tâche en attente de validation.</p>
-                </div>
+                <div id="pendingTasksContainer" class="tasks-list"></div>
+                <div id="pendingEmpty" class="empty-state"><i class="fas fa-hourglass-half"></i><p>Aucune tâche en attente.</p></div>
             </section>
-
             <section id="active-content" class="tab-content">
-                <div id="activeTasksContainer" class="tasks-list">
-                    </div>
-                <div id="activeEmpty" class="empty-state">
-                    <i class="fas fa-mug-saucer"></i>
-                    <p>Aucune tâche active. Validez une tâche pour commencer !</p>
-                </div>
+                <div id="activeTasksContainer" class="tasks-list"></div>
+                <div id="activeEmpty" class="empty-state"><i class="fas fa-mug-saucer"></i><p>Aucune tâche active.</p></div>
             </section>
-
             <section id="completed-content" class="tab-content">
-                <div id="completedTasksContainer" class="tasks-list">
-                    </div>
-                 <div id="completedEmpty" class="empty-state">
-                    <i class="fas fa-trophy"></i>
-                    <p>Aucune tâche terminée pour le moment.</p>
-                </div>
+                <div id="completedTasksContainer" class="tasks-list"></div>
+                <div id="completedEmpty" class="empty-state"><i class="fas fa-trophy"></i><p>Aucune tâche terminée.</p></div>
             </section>
         </main>
-
-        <button id="addTaskBtn" class="fab" aria-label="Ajouter une nouvelle tâche">
-            <i class="fas fa-plus"></i>
-        </button>
+        <button id="addTaskBtn" class="fab"><i class="fas fa-plus"></i></button>
     </div>
-
     <div id="taskModal" class="modal-overlay">
         <div class="modal-container">
             <header class="modal-header">
-                <h2 id="modalTitle">Nouvelle Tâche</h2>
-                <button id="closeModalBtn" class="close-btn" aria-label="Fermer la modale">&times;</button>
+                <h2>Nouvelle Tâche</h2>
+                <button id="closeModalBtn" class="close-btn">&times;</button>
             </header>
             <form id="taskForm" class="modal-body">
                 <div class="form-group">
@@ -87,8 +59,8 @@
                     <input type="text" id="taskTitleInput" placeholder="Ex: Faire les courses" required>
                 </div>
                 <div class="form-group">
-                    <label for="taskDescInput">Description (optionnel)</label>
-                    <textarea id="taskDescInput" placeholder="Lait, œufs, pain..." rows="3"></textarea>
+                    <label for="taskDescInput">Description</label>
+                    <textarea id="taskDescInput" placeholder="Lait, œufs..." rows="3"></textarea>
                 </div>
                 <footer class="modal-footer">
                     <button type="submit" class="btn btn-primary">Proposer la Tâche</button>
@@ -96,8 +68,6 @@
             </form>
         </div>
     </div>
-
     <script src="js/app.js"></script>
-
 </body>
 </html>
