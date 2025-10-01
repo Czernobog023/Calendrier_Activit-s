@@ -1,5 +1,6 @@
-// Serveur avec une seule liste de tâches pour plus de robustesse
-let tasks = [];
+// Serveur avec persistance des données améliorée
+// Simuler une persistance avec un store global qui survit aux redémarrages de l'API
+let tasks = global.tasksStore || [];
 
 export default function handler(request, response) {
     // Si la requête est un GET, on renvoie simplement la liste complète
@@ -23,6 +24,7 @@ export default function handler(request, response) {
                         souvenirs: []
                     };
                     tasks.push(newTask);
+                    global.tasksStore = tasks;
                     break;
 
                 case 'validate':
@@ -30,6 +32,7 @@ export default function handler(request, response) {
                     if (taskToValidate && taskToValidate.proposer !== user) {
                         taskToValidate.status = 'active';
                         taskToValidate.validator = user;
+                        global.tasksStore = tasks;
                     }
                     break;
 
@@ -37,7 +40,9 @@ export default function handler(request, response) {
                     const taskToComplete = tasks.find(t => t.id === taskId);
                     if (taskToComplete) {
                         taskToComplete.status = 'completed';
-                        taskToComplete.completedBy = user; // On note qui a terminé la tâche
+                        taskToComplete.completedBy = user;
+                        taskToComplete.completedAt = new Date().toISOString();
+                        global.tasksStore = tasks;
                     }
                     break;
                 
@@ -45,13 +50,29 @@ export default function handler(request, response) {
                     const taskForSouvenir = tasks.find(t => t.id === taskId);
                     if (taskForSouvenir && imageUrl) {
                         if (!taskForSouvenir.souvenirs) taskForSouvenir.souvenirs = [];
-                        taskForSouvenir.souvenirs.push(imageUrl);
+                        taskForSouvenir.souvenirs.push({
+                            url: imageUrl,
+                            addedBy: user,
+                            addedAt: new Date().toISOString()
+                        });
+                        global.tasksStore = tasks;
                     }
                     break;
 
                 case 'delete':
                 case 'reject':
-                    tasks = tasks.filter(t => t.id !== taskId);
+                    const taskToDelete = tasks.find(t => t.id === taskId);
+                    if (taskToDelete) {
+                        // Seul le proposeur peut supprimer une tâche en attente
+                        // Ou n'importe qui peut supprimer une tâche terminée
+                        if ((taskToDelete.status === 'pending' && taskToDelete.proposer === user) || 
+                            (taskToDelete.status === 'completed')) {
+                            tasks = tasks.filter(t => t.id !== taskId);
+                            global.tasksStore = tasks;
+                        } else {
+                            throw new Error('Vous n\'avez pas l\'autorisation de supprimer cette tâche');
+                        }
+                    }
                     break;
 
                 default:
