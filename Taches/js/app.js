@@ -4,12 +4,16 @@ class TaskManager {
         this.currentUser = localStorage.getItem('taskAppUser') || 'Maya';
         this.data = { tasks: [] };
         this.elements = this._getElements();
+        this.isOnline = navigator.onLine;
+        this.lastSync = null;
         this._init();
     }
 
     async _init() {
         console.log("🚀 Application initialisée");
         this._setupEventListeners();
+        this._setupOfflineHandling();
+        this.loadFromLocalStorage();
         await this.syncWithServer();
         this.startPolling();
     }
@@ -88,7 +92,16 @@ class TaskManager {
         switch (task.status) {
             case 'pending': if (!isProposer) { actionsHtml = `<button class="btn btn-success" data-action="validate" data-id="${task.id}"><i class="fas fa-check"></i> Valider</button><button class="btn btn-danger" data-action="reject" data-id="${task.id}"><i class="fas fa-times"></i> Rejeter</button>`; } else { actionsHtml = `<button class="btn" disabled><i class="fas fa-clock"></i> En attente</button><button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Annuler</button>`; } break;
             case 'active': actionsHtml = `<button class="btn btn-primary" data-action="complete" data-id="${task.id}"><i class="fas fa-check-double"></i> Terminer</button>`; break;
-            case 'completed': actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenir</button><button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`; if (task.souvenirs && task.souvenirs.length > 0) { souvenirsHtml = `<div class="task-souvenirs"><h4>Souvenirs</h4><div class="souvenirs-gallery">${task.souvenirs.map(url => `<img src="${url}" alt="Souvenir" class="souvenir-img">`).join('')}</div></div>`; } break;
+            case 'completed': 
+                actionsHtml = `<button class="btn btn-souvenir" data-action="addSouvenir" data-id="${task.id}"><i class="fas fa-camera-retro"></i> Ajouter souvenir</button><button class="btn btn-danger" data-action="delete" data-id="${task.id}"><i class="fas fa-trash"></i> Effacer</button>`; 
+                if (task.souvenirs && task.souvenirs.length > 0) { 
+                    souvenirsHtml = `<div class="task-souvenirs"><h4>Souvenirs</h4><div class="souvenirs-gallery">${task.souvenirs.map(souvenir => {
+                        const url = typeof souvenir === 'string' ? souvenir : souvenir.url;
+                        const addedBy = souvenir.addedBy || 'Inconnu';
+                        return `<img src="${url}" alt="Souvenir ajouté par ${addedBy}" class="souvenir-img" title="Ajouté par ${addedBy}">`;
+                    }).join('')}</div></div>`; 
+                } 
+                break;
         }
         const descriptionHtml = task.description ? `<p class="task-description">${task.description}</p>` : '';
         const metaInfo = task.status === 'pending' ? `Proposée par ${task.proposer}` : (task.status === 'active' ? `Validée par ${task.validator}`: `Terminée par ${task.completedBy || '...'}`);
@@ -125,7 +138,12 @@ class TaskManager {
             if (!response.ok) throw new Error('Erreur du serveur');
             this.data.tasks = await response.json();
             this._render();
-        } catch (error) { console.error("Erreur d'action:", error); } finally { this.startPolling(); }
+        } catch (error) { 
+            console.error("Erreur d'action:", error);
+            this._showMessage('⚠ ' + error.message, 'error');
+        } finally { 
+            this.startPolling(); 
+        }
     }
 
     async syncWithServer() {
@@ -142,6 +160,83 @@ class TaskManager {
     _switchTab(tabName) { this.elements.tabs.forEach(tab => tab.classList.remove('active')); this.elements.tabContents.forEach(content => content.classList.remove('active')); document.querySelector(`[data-tab="${tabName}"]`).classList.add('active'); document.getElementById(`${tabName}-content`).classList.add('active'); }
     _openModal() { this.elements.modal.classList.add('show'); this.elements.taskTitleInput.focus(); }
     _closeModal() { this.elements.modal.classList.remove('show'); this.elements.taskForm.reset(); }
+
+    // Persistance locale des données
+    saveToLocalStorage() {
+        try {
+            const dataToSave = {
+                tasks: this.data.tasks,
+                lastSync: this.lastSync,
+                timestamp: new Date().toISOString()
+            };
+            localStorage.setItem('taskAppData', JSON.stringify(dataToSave));
+            console.log('💾 Données sauvegardées localement');
+        } catch (error) {
+            console.error('Erreur de sauvegarde locale:', error);
+        }
+    }
+
+    loadFromLocalStorage() {
+        try {
+            const savedData = localStorage.getItem('taskAppData');
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                this.data.tasks = parsed.tasks || [];
+                this.lastSync = parsed.lastSync;
+                console.log('📱 Données chargées depuis le stockage local');
+                this._render();
+            }
+        } catch (error) {
+            console.error('Erreur de chargement local:', error);
+            this.data.tasks = [];
+        }
+    }
+
+    // Gestion du mode hors ligne
+    _setupOfflineHandling() {
+        window.addEventListener('online', () => {
+            this.isOnline = true;
+            console.log('🌐 Connexion rétablie');
+            this._showMessage('✅ Connexion rétablie', 'success');
+            this.syncWithServer();
+        });
+
+        window.addEventListener('offline', () => {
+            this.isOnline = false;
+            console.log('📱 Mode hors ligne');
+            this._showMessage('⚠️ Mode hors ligne - les données seront synchronisées à la reconnexion', 'warning');
+        });
+    }
+
+    // Affichage des messages utilisateur
+    _showMessage(text, type = 'info') {
+        const existingMessages = document.querySelectorAll('.app-message');
+        existingMessages.forEach(msg => msg.remove());
+
+        const message = document.createElement('div');
+        message.className = `app-message app-message-${type}`;
+        message.textContent = text;
+        message.style.cssText = `
+            position: fixed; top: 20px; right: 20px; padding: 12px 20px;
+            border-radius: 8px; z-index: 1000; font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: translateX(100%); transition: transform 0.3s ease;
+        `;
+
+        switch (type) {
+            case 'success': message.style.backgroundColor = '#10b981'; message.style.color = 'white'; break;
+            case 'error': message.style.backgroundColor = '#ef4444'; message.style.color = 'white'; break;
+            case 'warning': message.style.backgroundColor = '#f59e0b'; message.style.color = 'white'; break;
+            default: message.style.backgroundColor = '#3b82f6'; message.style.color = 'white';
+        }
+
+        document.body.appendChild(message);
+        setTimeout(() => message.style.transform = 'translateX(0)', 100);
+        setTimeout(() => {
+            message.style.transform = 'translateX(100%)';
+            setTimeout(() => message.remove(), 300);
+        }, 4000);
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => new TaskManager());
